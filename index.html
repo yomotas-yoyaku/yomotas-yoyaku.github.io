@@ -98,10 +98,10 @@ function done(b){$('form').hidden=true;var D=$('done');D.hidden=false;D.textCont
 function opt(name,note,right,f){var b=el('button','opt'),s=el('span');b.type='button';s.append(el('b','',name));if(note)s.append(el('small','',note));b.append(s,el('i','',right));b.onclick=f;return b}
 function table(){var T=$('table');$('form').hidden=true;T.hidden=false;T.textContent='';$('lead').textContent='ご希望のメニューを選ぶと、予約に進みます。';
  function sec(t,sub,list){var s=el('section');s.append(el('h2','mt',t));if(sub)s.append(el('p','ms',sub));list.forEach(function(x){s.append(x)});T.append(s)}
- function plans(k){return I.plans.filter(function(p){return (p.kind==='通い放題')===k}).map(function(p){var m=I.menus.find(function(m){return m.id===p.menu});return m?opt(p.name,(k?'':m.name+'／')+p.note,p.price,function(){pick(p,p.menu)}):el('span')})}
+ function plans(k){return I.plans.filter(function(p){return (p.kind==='通い放題')===k}).map(function(p){var m=I.menus.find(function(m){return m.id===p.menu});return m?opt(p.name,k?'':m.name,'予約する ›',function(){pick(p,p.menu)}):el('span')})}
  function single(h){return I.menus.filter(function(m){return /ハンドエステ/.test(m.name)===h}).sort(function(a,b){return a.minutes-b.minutes}).map(function(m){return opt(m.name,'',yen(m.price),function(){pick(null,m.id)})})}
- T.append(el('p','note','通い放題・回数券をご契約中の方は、予約の料金は0円です。表示の料金はすべて税込です。'));
- sec('通い放題プラン','よもぎ蒸し60分＋ハンドエステ15分',plans(true));sec('回数券プラン','',plans(false));sec('単品プラン','よもぎ蒸しのみ',single(false));sec('単品プラン','ハンドエステ15分付き',single(true));scrollTo(0,0)}
+ T.append(el('p','note','ご契約中のプランを選んでください。通い放題・回数券のご予約に、追加のお支払いはありません（30分延長は有料）。'));
+ sec('通い放題プラン','よもぎ蒸し60分＋ハンドエステ15分',plans(true));sec('回数券プラン','',plans(false));sec('単品プラン','よもぎ蒸しのみ（税込）',single(false));sec('単品プラン','ハンドエステ15分付き（税込）',single(true));scrollTo(0,0)}
 function pick(p,m){TABLE=true;S.plan=p;S.menu=m;if(p)S.people='1';S.date=S.time=null;form()}
 function form(){$('table').hidden=true;$('form').hidden=false;$('lead').textContent='会員登録もログインも必要ありません。';scrollTo(0,0);paint();return reload()}
 function cancelPage(){$('lead').textContent='ご予約の確認・キャンセル';var D=$('done');D.hidden=false;
