@@ -23,13 +23,17 @@ input,textarea{display:block;width:100%;margin-top:4px;padding:12px;border:1.5px
 .go{display:block;width:100%;padding:15px;border:0;border-radius:10px;background:var(--g);color:#fff;font:inherit;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}.go:disabled{opacity:.45}
 .sec{background:none;color:var(--g);border:1.5px solid var(--g);margin-top:10px}
 .note{font-size:13px;color:var(--sub);margin:8px 0}.err{color:var(--err);font-size:15px;margin:0 0 12px}.hp{position:absolute;left:-9999px}
+.mt{text-align:center;font-family:"Hiragino Mincho ProN","Noto Serif JP",serif;font-size:19px;margin:0 0 2px}.ms{text-align:center;color:var(--sub);font-size:14px;margin:0 0 12px}
+.link{display:block;width:100%;border:0;background:none;padding:12px 0;margin:0 0 16px;color:var(--g);font:inherit;font-size:15px;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #A9BFA6;outline-offset:1px}
 </style></head><body><main>
 <h1 id="shop">ご予約</h1><p class="lead" id="lead">読み込んでいます…</p>
-<div id="form" hidden>
-<section><h2>メニュー</h2><div id="menus"></div></section>
-<section><h2>人数・延長</h2>
-<div class="seg" data-k="people"><button type="button" data-v="1">1名</button><button type="button" data-v="2">ペア（2名）</button></div>
+<div id="table" hidden></div>
+<div id="form" hidden><button type="button" class="link" id="toTable">通い放題・回数券をお持ちの方はこちら</button>
+<section id="planBox" hidden><h2>ご利用のプラン</h2><div class="sum" id="planSum"></div><p class="note">ご契約時の電話番号で確認します。まだご契約でない方や、確認できない場合は、料金を店頭でご案内します。</p></section>
+<section id="menuBox"><h2>メニュー</h2><div id="menus"></div></section>
+<section><h2 id="optTitle">人数・延長</h2>
+<div class="seg" data-k="people" id="peopleBox"><button type="button" data-v="1">1名</button><button type="button" data-v="2">ペア（2名）</button></div>
 <p class="note" id="pairNote" hidden></p>
 <button type="button" class="opt" id="ext" aria-pressed="false"><span><b>お部屋を30分延長</b></span><i id="extFee"></i></button></section>
 <section id="dates"><h2>日時</h2><div class="month"><button type="button" id="prev" aria-label="前の月">‹</button><strong id="month"></strong><button type="button" id="next" aria-label="次の月">›</button></div>
@@ -38,8 +42,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 <label>お名前<input id="name" autocomplete="name" maxlength="40"></label>
 <label>電話番号<input id="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"></label>
 <label>メールアドレス <em>任意・予約の確認が届きます</em><input id="email" type="email" autocomplete="email" maxlength="100"></label>
-<p class="q">ご来店</p><div class="seg" data-k="visit"><button type="button" data-v="初めて">初めて</button><button type="button" data-v="2回目以降">2回目以降</button></div>
-<div id="payBox" hidden><p class="q">お支払い</p><div class="seg" data-k="pay"><button type="button" data-v="通常料金">通常</button><button type="button" data-v="通い放題">通い放題</button><button type="button" data-v="回数券">回数券</button></div></div>
+<div id="visitBox"><p class="q">ご来店</p><div class="seg" data-k="visit"><button type="button" data-v="初めて">初めて</button><button type="button" data-v="2回目以降">2回目以降</button></div></div>
 <label>ご要望 <em>任意</em><textarea id="note" rows="2" maxlength="300"></textarea></label>
 <div class="hp" aria-hidden="true"><input id="website" tabindex="-1" autocomplete="off"></div>
 <div class="sum" id="sum"></div><p class="err" id="err" role="alert" hidden></p>
@@ -49,9 +52,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 </main>
 <script>
 var API='https://script.google.com/macros/s/AKfycbycsb6W-dHTpbTtm_65vxSLsQmRD64KxBGH64Uenr9-fuLzKhns7-cNCTS6j3eSvplHXQ/exec',LIFF_ID='2013403706-m2cxPnsA';
-var CANCEL_KEY=(new URLSearchParams(location.search).get('k')||'').replace(/[^a-zA-Z0-9-]/g,'');
+var P=new URLSearchParams(location.search),TABLE=P.get('m')==='1'||/[?&]m=1/.test(P.get('liff.state')||'');
+var CANCEL_KEY=(P.get('k')||'').replace(/[^a-zA-Z0-9-]/g,'');
 var ready=(window.liff&&!CANCEL_KEY)?liff.init({liffId:LIFF_ID}).then(function(){return liff.isInClient()}).catch(function(){return false}):Promise.resolve(false);
-var $=function(i){return document.getElementById(i)},S={people:'1',ext:false,visit:'初めて',pay:'通常料金'},I,A={},M=0,months=[],seq=0;
+var $=function(i){return document.getElementById(i)},S={people:'1',ext:false,visit:'初めて',plan:null},I,A={},M=0,months=[],seq=0;
 function call(f,a){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fn:f,arg:a})}).then(function(r){return r.json()}).catch(function(){throw '通信できませんでした。電波のよい場所でもう一度お試しください。'}).then(function(r){if(!r.ok)throw r.error;return r.data})}
 function yen(n){return n.toLocaleString('ja-JP')+'円'}
 function jp(d){var x=d.split('-').map(Number);return x[1]+'月'+x[2]+'日（'+'日月火水木金土'[new Date(x[0],x[1]-1,x[2]).getDay()]+'）'}
@@ -61,10 +65,11 @@ function menu(){return I.menus.find(function(m){return m.id===S.menu})}
 function paint(){
  document.querySelectorAll('.seg').forEach(function(g){g.querySelectorAll('button').forEach(function(b){var on=S[g.dataset.k]===b.dataset.v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})});
  document.querySelectorAll('#menus .opt').forEach(function(b){var on=b.dataset.id===S.menu;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
- $('ext').classList.toggle('on',S.ext);$('ext').setAttribute('aria-pressed',S.ext);$('pairNote').hidden=S.people!=='2';$('payBox').hidden=S.visit!=='2回目以降';
+ $('ext').classList.toggle('on',S.ext);$('ext').setAttribute('aria-pressed',S.ext);$('pairNote').hidden=S.people!=='2';var pl=S.plan;$('planBox').hidden=!pl;$('menuBox').hidden=$('peopleBox').hidden=$('visitBox').hidden=!!pl;$('optTitle').textContent=pl?'延長':'人数・延長';$('toTable').textContent=pl||TABLE?'‹ メニュー表に戻る':'通い放題・回数券をお持ちの方はこちら';
+ if(pl)rows($('planSum'),[['プラン',pl.name],['内容',menu().name],['料金','会員様は0円'+(S.ext?'＋延長'+yen(I.extFee):'')]]);
  calendar();summary()}
 function reload(){var n=++seq;S.time=null;$('calNote').textContent='空きを確認しています…';$('cal').style.opacity=.4;$('times').textContent='';$('info').hidden=true;
- return call('getAvailability',{menu:S.menu,people:S.people,ext:S.ext}).then(function(a){if(n!==seq)return;A=a;$('cal').style.opacity=1;
+ return call('getAvailability',{plan:S.plan?S.plan.name:'',menu:S.menu,people:S.people,ext:S.ext}).then(function(a){if(n!==seq)return;A=a;$('cal').style.opacity=1;
   months=Object.keys(a).map(function(d){return d.slice(0,7)}).filter(function(m,i,x){return x.indexOf(m)===i});if(M>=months.length)M=0;
   if(S.date&&!(A[S.date]||[]).length)S.date=null;paint()}).catch(function(e){if(n===seq)$('calNote').textContent=e})}
 function calendar(){var c=$('cal'),t=$('times');c.textContent='';t.textContent='';
@@ -76,20 +81,29 @@ function calendar(){var c=$('cal'),t=$('times');c.textContent='';t.textContent='
   b.setAttribute('aria-label',jp(k)+(n?' 空きあり':' 予約できません'));b.disabled=!n;b.classList.toggle('on',k===S.date);b.onclick=function(){S.date=k;S.time=null;$('info').hidden=true;paint()};c.append(b)})(d);
  $('calNote').textContent=S.date?jp(S.date)+' の開始時間':'○ 空きあり　△ 残りわずか　満 満席　− 受付なし';
  if(S.date&&S.date.slice(0,7)===months[M])A[S.date].forEach(function(h){var b=el('button',h===S.time?'on':'',h);b.type='button';b.setAttribute('aria-pressed',h===S.time);b.onclick=function(){var f=$('info').hidden;S.time=h;$('info').hidden=false;$('err').hidden=true;paint();if(f)$('info').scrollIntoView({behavior:'smooth'})};t.append(b)})}
-function price(){var p=S.visit==='2回目以降'?S.pay:'通常料金',x=(S.people==='2'?I.pairFee:0)+(S.ext?I.extFee:0);return p==='通常料金'?yen(menu().price*S.people+x):p+'を利用'+(x||S.people==='2'?'（追加分は店頭でご案内）':'')}
-function summary(){if(S.date&&S.time)rows($('sum'),[['日時',jp(S.date)+' '+S.time+'〜'],['メニュー',menu().name+(S.ext?'（30分延長）':'')],['人数',S.people+'名'],['料金',price()]])}
+function price(){return S.plan?(S.ext?yen(I.extFee)+'（会員様・延長分のみ）':'0円（会員様）'):yen(menu().price*S.people+(S.people==='2'?I.pairFee:0)+(S.ext?I.extFee:0))}
+function summary(){if(S.date&&S.time)rows($('sum'),[['日時',jp(S.date)+' '+S.time+'〜']].concat(S.plan?[['プラン',S.plan.name]]:[],[['メニュー',menu().name+(S.ext?'（30分延長）':'')],['人数',S.people+'名'],['料金',price()]]))}
 function fail(e){$('err').textContent=e;$('err').hidden=false}
-function send(){$('err').hidden=true;var q={menu:S.menu,people:S.people,ext:S.ext,date:S.date,time:S.time,visit:S.visit,pay:S.visit==='2回目以降'?S.pay:'通常料金'};
+function send(){$('err').hidden=true;var q={menu:S.menu,people:S.people,ext:S.ext,date:S.date,time:S.time,visit:S.visit,plan:S.plan?S.plan.name:''};
  ['name','tel','email','note','website'].forEach(function(k){q[k]=$(k).value.trim()});
  if(!q.name)return fail('お名前を入力してください。');if(!q.tel)return fail('電話番号を入力してください。');
  $('send').disabled=true;$('send').textContent='予約しています…';
  call('createBooking',q).then(done).catch(function(e){if(e.indexOf('埋まりました')>=0)reload().then(function(){$('calNote').textContent=e;$('dates').scrollIntoView({behavior:'smooth'})});else fail(e)}).then(function(){$('send').disabled=false;$('send').textContent='この内容で予約する'})}
 function done(b){$('form').hidden=true;var D=$('done');D.hidden=false;D.textContent='';$('lead').textContent='ご予約が確定しました。';
- var s=el('div','sum');rows(s,[['予約番号',b.no],['日時',jp(b.date)+' '+b.start+'〜'+b.end],['メニュー',b.menu+(b.ext?'（30分延長）':'')],['人数',b.people+'名'],['料金',b.price],['場所',I.address]]);D.append(s);
+ var s=el('div','sum');rows(s,[['予約番号',b.no],['日時',jp(b.date)+' '+b.start+'〜'+b.end],['メニュー',b.menu+(b.ext?'（30分延長）':'')],['人数',b.people+'名'],['料金',b.price]].concat(b.left!=null?[['回数券','残り'+b.left+'枚']]:[],[['場所',I.address]]));D.append(s);
  var box=el('div');D.append(box);
  ready.then(function(on){if(!on)throw 0;return liff.sendMessages([{type:'text',text:'予約しました\n予約番号：'+b.no}])}).then(function(){box.append(el('p','','LINEのトークに予約内容をお送りしました。'))}).catch(function(){
  if(I.line){var a=el('a','go','LINEに予約内容を送る');a.target='_blank';a.rel='noopener';a.href='https://line.me/R/oaMessage/'+encodeURIComponent(I.line)+'/?'+encodeURIComponent('予約しました\n予約番号：'+b.no+'\n'+jp(b.date)+' '+b.start+'〜\n'+b.menu+' '+b.people+'名');box.append(a,el('p','note','送っておくと、トークで予約内容とキャンセル用のページをいつでも見返せます。'))}});
  var k=el('a','go sec','キャンセル用のページを開く');k.href=b.cancelUrl;k.target='_blank';k.rel='noopener';D.append(k,el('p','note',$('policy').textContent));scrollTo(0,0)}
+function opt(name,note,right,f){var b=el('button','opt'),s=el('span');b.type='button';s.append(el('b','',name));if(note)s.append(el('small','',note));b.append(s,el('i','',right));b.onclick=f;return b}
+function table(){var T=$('table');$('form').hidden=true;T.hidden=false;T.textContent='';$('lead').textContent='ご希望のメニューを選ぶと、予約に進みます。';
+ function sec(t,sub,list){var s=el('section');s.append(el('h2','mt',t));if(sub)s.append(el('p','ms',sub));list.forEach(function(x){s.append(x)});T.append(s)}
+ function plans(k){return I.plans.filter(function(p){return (p.kind==='通い放題')===k}).map(function(p){var m=I.menus.find(function(m){return m.id===p.menu});return m?opt(p.name,(k?'':m.name+'／')+p.note,p.price,function(){pick(p,p.menu)}):el('span')})}
+ function single(h){return I.menus.filter(function(m){return /ハンドエステ/.test(m.name)===h}).sort(function(a,b){return a.minutes-b.minutes}).map(function(m){return opt(m.name,'',yen(m.price),function(){pick(null,m.id)})})}
+ T.append(el('p','note','通い放題・回数券をご契約中の方は、予約の料金は0円です。表示の料金はすべて税込です。'));
+ sec('通い放題プラン','よもぎ蒸し60分＋ハンドエステ15分',plans(true));sec('回数券プラン','',plans(false));sec('単品プラン','よもぎ蒸しのみ',single(false));sec('単品プラン','ハンドエステ15分付き',single(true));scrollTo(0,0)}
+function pick(p,m){TABLE=true;S.plan=p;S.menu=m;if(p)S.people='1';S.date=S.time=null;form()}
+function form(){$('table').hidden=true;$('form').hidden=false;$('lead').textContent='会員登録もログインも必要ありません。';scrollTo(0,0);paint();return reload()}
 function cancelPage(){$('lead').textContent='ご予約の確認・キャンセル';var D=$('done');D.hidden=false;
  call('getBooking',CANCEL_KEY).then(function(b){var s=el('div','sum');rows(s,[['予約番号',b.no],['日時',jp(b.date)+' '+b.start+'〜'+b.end],['メニュー',b.menu],['人数',b.people+'名']]);D.append(s);
   if(b.status!=='予約')return D.append(el('p','','このご予約はキャンセル済みです。'));
@@ -100,9 +114,9 @@ function cancelPage(){$('lead').textContent='ご予約の確認・キャンセ�
 document.querySelectorAll('.seg button').forEach(function(b){b.onclick=function(){var k=b.parentNode.dataset.k;if(S[k]===b.dataset.v)return;S[k]=b.dataset.v;paint();if(k==='people')reload()}});
 $('ext').onclick=function(){S.ext=!S.ext;paint();reload()};$('prev').onclick=function(){M--;calendar()};$('next').onclick=function(){M++;calendar()};$('send').onclick=send;
 call('getInitial').then(function(r){I=r;$('shop').textContent=I.shop;if(CANCEL_KEY)return cancelPage();
- $('lead').textContent='会員登録もログインも必要ありません。';$('extFee').textContent='+'+yen(I.extFee);
+ $('extFee').textContent='+'+yen(I.extFee);
  $('pairNote').textContent='同じお部屋でお過ごしいただけます（お部屋代 1組+'+yen(I.pairFee)+'）。女性同士、または女性と男性の組み合わせでご案内しています。';
  $('policy').textContent='前日'+I.deadline+'まで無料でキャンセルできます。当日のキャンセルは'+yen(I.cancelFee)+'を頂戴します。ご入力の情報は、ご予約の管理とご連絡のために使用します。';
  I.menus.forEach(function(m){var b=el('button','opt'),s=el('span');b.type='button';b.dataset.id=m.id;s.append(el('b','',m.name));if(m.note)s.append(el('small','',m.note));b.append(s,el('i','',yen(m.price)));b.onclick=function(){if(S.menu===m.id)return;S.menu=m.id;paint();reload()};$('menus').append(b)});
- S.menu=I.menus[0].id;$('form').hidden=false;return reload()}).catch(function(e){$('lead').textContent='読み込めませんでした。時間をおいて開き直すか、LINEからご連絡ください。'});
+ S.menu=I.menus[0].id;$('toTable').onclick=table;if(TABLE)return table();return form()}).catch(function(e){$('lead').textContent='読み込めませんでした。時間をおいて開き直すか、LINEからご連絡ください。'});
 </script></body></html>
